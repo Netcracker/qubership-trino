@@ -80,7 +80,7 @@ before changing anything; the numbers move, the locations do not.
 | nss_wrapper | `nss_wrapper-libs` taken from `redhat/ubi10:latest` | `nss-wrapper` stage in `docker/Dockerfile`, `/usr/lib64/libnss_wrapper.so` in `docker/entrypoint.sh` |
 | Runtime image | `ghcr.io/netcracker/qubership-trino:main` | `chart/helm/trino/release-images.yaml`, `image` in `values.yaml` |
 | Transfer image | `ghcr.io/netcracker/qubership-trino-transfer:main` | `chart/helm/trino/release-images.yaml` |
-| Chart version in the release workflow | `1.42.1`, behind `Chart.yaml` at `1.45.0` | `chart-version` in `.github/workflows/helm-charts-release.yaml`, see `5.1` |
+| Chart version in the release workflow | `1.45.0`, equal to `Chart.yaml` | `chart-version` in `.github/workflows/helm-charts-release.yaml`, see `5.1` |
 | QA skill pins | app `484`, chart `1.45.0`, minimum Trino `438` | [qa-trino SKILL.md](/agent-packages/qa-trino/.apm/skills/qa-trino/SKILL.md) |
 
 ### 1. Prepare the update
@@ -358,9 +358,16 @@ uses to validate installation parameters and that `validation.py` uses to catch 
 
 1. Keep `version` in [Chart.yaml](/chart/helm/trino/Chart.yaml) and `chart-version` in
    [helm-charts-release.yaml](/.github/workflows/helm-charts-release.yaml) equal. The action writes
-   `chart-version` into `Chart.yaml` on the release branch, so a stale input publishes a chart whose
-   version contradicts the source. It has drifted before: the input is `1.42.1` while `Chart.yaml` is
-   `1.45.0`.
+   `chart-version` into `Chart.yaml` on the release branch, replacing whatever the source declares. It has
+   drifted before: release `1.4.1` was cut from a `Chart.yaml` at `1.45.0`, and the input rewrote it to
+   `1.42.1` before the tag was created. When the chart version moves, move the input in the same pull
+   request, and compare the two lines before releasing:
+
+   ```sh
+   grep -h '^version:' chart/helm/trino/Chart.yaml
+   grep -h 'chart-version:' .github/workflows/helm-charts-release.yaml
+   ```
+
 2. Keep both entries in [release-images.yaml](/chart/helm/trino/release-images.yaml) on `:main` and do not
    commit release tags. The release workflow rewrites them from the `release` input, and
    `docker-transfer/sync.py` writes the tag of the entry whose repository matches `image.repository` into
