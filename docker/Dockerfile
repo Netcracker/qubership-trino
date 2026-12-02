@@ -43,8 +43,9 @@ RUN \
     mkdir -p /rootfs && \
     rpm -ql nss_wrapper-libs | tar --no-recursion -cf - -T - | tar -xf - -C /rootfs
 
-# Temurin JDK that replaces the one bundled in the Trino image, to fix CVE.
-# Remove this stage on the next trino update.
+# Temurin JDK that replaces the one bundled in the Trino image, to fix CVE-2026-114938.
+# The base image ships an older JDK, so this stage must stay. See step 2.4 of
+# docs/internal/readme.md#evergreen-strategy for the condition that allows removing it.
 FROM --platform=$BUILDPLATFORM alpine:latest AS jdk-download
 
 ARG TARGETARCH
@@ -72,7 +73,7 @@ USER root
 
 # Replace the bundled JDK in place, so JAVA_HOME and the launcher keep working unchanged.
 # The directory name in JAVA_HOME still shows the old version; check `java -version` for the real one.
-# Remove this stage on the next trino update.
+# Removal condition: step 2.4 of docs/internal/readme.md#evergreen-strategy.
 RUN --mount=type=bind,from=jdk-download,source=/jdk,target=/mnt/jdk \
     rm -rf "${JAVA_HOME}" && \
     cp -a /mnt/jdk "${JAVA_HOME}" && \

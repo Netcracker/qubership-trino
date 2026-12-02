@@ -12,9 +12,12 @@
 Trino uses community helm charts from https://github.com/trinodb/charts with some minor changes.
 Trino platform image is based on community image https://hub.docker.com/r/trinodb/trino. The changes in platform image compared to community image are:
 
-* Custom entrypoint that add logic for importing certificates to java truststore
-* Dockerfile add this entrypoint and adds necessary permissions.
-* The bundled Temurin JDK is replaced with a pinned newer build to fix CVE-2026-114938 (Java4Shell). See the `jdk-download` stage in the [Dockerfile](/docker/Dockerfile).
+* Custom entrypoint that imports the certificates mounted at `/home/trino/trustcerts` into a writable copy of the Java truststore at `/java-security/cacerts`, then starts Trino through the upstream launcher.
+* `nss_wrapper` support, so the container works under the arbitrary UID that OpenShift assigns. The Trino base image has no package manager, so the `nss-wrapper` stage copies the library out of UBI.
+* Patched Jackson jars that replace the versions the base image ships. See `JACKSON_VERSION` and the `rm -f` line in the [Dockerfile](/docker/Dockerfile).
+* The SeaweedFS Hadoop client jar, downloaded once and symlinked into the `hive`, `iceberg`, `delta-lake`, `hudi` and `lakehouse` plugins.
+* The `pinot` and `ranger` plugins removed, to drop unused code and its CVEs.
+* The bundled Temurin JDK replaced with a pinned newer build to fix CVE-2026-114938 (Java4Shell). See the `jdk-download` stage in the [Dockerfile](/docker/Dockerfile).
 
 ### Deploy to k8s
 
@@ -109,8 +112,10 @@ before changing anything; the numbers move, the locations do not.
    release only in the `appVersion` line, so no unreleased chart change is being pulled in with it.
    Do not use `main` as the source: it carries chart changes that are not in any release.
 
-   The recent syncs, for reference: `474`/`1.37.0`, `475`/`1.39.1`, `476`/`1.40.0`, `478`/`1.41.0`,
-   `479`/`1.42.0`, `480`/`1.42.1` then `1.42.2`, `484`/`1.45.0`.
+   The recent syncs, and where they departed from an upstream pairing: `475`/`1.39.1`, `476`/`1.40.0`,
+   `479`/`1.42.0` and `484`/`1.45.0` are direct matches; the initial import shipped `474` on chart
+   `1.37.0`, which declares `470`; `478` shipped on `1.41.0`, which declares `477`; and `480` first
+   shipped on `1.42.1`, which declares `479`, until upstream cut `1.42.2` for it.
 
 3. Read the release notes of every release between the current `appVersion` and the candidate:
    `https://trino.io/docs/current/release/release-<version>.html`. The source is easier to search than the
@@ -172,9 +177,9 @@ added the Jackson override.
    curl -s https://raw.githubusercontent.com/trinodb/trino/<version>/core/docker/Dockerfile | grep -nE 'CMD|ENTRYPOINT|JAVA_HOME'
    ```
 
-   The local entrypoint must end in the same command, currently
+   The local entrypoint must end in the same command:
    `exec /usr/lib/trino/bin/launcher run --etc-dir /etc/trino`. Everything above it is local logic:
-   keep it, and revisit it only for the reasons in `2.5`.
+   keep it, and revisit it only for the reasons in `2.3` and `2.5`.
 3. Check the chart side of the image contract. When a release note changes how the container identifies
    itself or what the image contains, put the matching change in both `configmap-*.yaml` (as
    `node.id=${ENV:HOSTNAME}` did) and in `docker/entrypoint.sh` when a utility it calls is gone.
@@ -237,13 +242,13 @@ The chart is a fork of `charts/trino` at the tag chosen in `1.2`. The sync is a 
 with the local deltas re-applied, not a three-way merge.
 
 1. Separate the two diffs before overwriting anything. The first lists the local deltas, the second lists
-   what moved upstream:
+   what moved upstream. Clone outside the repository, so no upstream copy is left in the working tree:
 
    ```sh
-   git clone --depth 1 --branch trino-<old chart version> https://github.com/trinodb/charts <old>
-   git clone --depth 1 --branch trino-<new chart version> https://github.com/trinodb/charts <new>
-   git diff --no-index <old>/charts/trino chart/helm/trino
-   git diff --no-index <old>/charts/trino <new>/charts/trino
+   git clone --depth 1 --branch trino-<old chart version> https://github.com/trinodb/charts /tmp/trino-charts-old
+   git clone --depth 1 --branch trino-<new chart version> https://github.com/trinodb/charts /tmp/trino-charts-new
+   git diff --no-index /tmp/trino-charts-old/charts/trino chart/helm/trino
+   git diff --no-index /tmp/trino-charts-old/charts/trino /tmp/trino-charts-new/charts/trino
    ```
 
 2. Copy the upstream files, then re-apply the local deltas from the first diff. What belongs to upstream:
@@ -263,7 +268,7 @@ with the local deltas re-applied, not a three-way merge.
    step:
 
    ```sh
-   git -C <new> ls-tree -r --name-only trino-<new chart version> charts/trino/templates
+   git -C /tmp/trino-charts-new ls-tree -r --name-only trino-<new chart version> charts/trino/templates
    ls chart/helm/trino/templates
    ```
 
@@ -373,9 +378,9 @@ uses to validate installation parameters and that `validation.py` uses to catch 
 1. Search for the previous version and repeat until only intentional occurrences remain:
    `git grep -n "<old version>"`. Historical notes, such as the examples in sections 1 and 2, are the only
    acceptable leftovers.
-2. Update this section: the baseline table, the recent-sync line in `1.2`, and the `How to start` bullets
-   that describe how the image differs from the community one (custom entrypoint, Dockerfile permissions,
-   the Temurin replacement). The last bullet goes away with the JDK stage.
+2. Update this section: the baseline table, the recent-sync paragraph in `1.2`, and the `How to start`
+   bullets that list how the image differs from the community one. The Temurin bullet goes away with the
+   JDK stage.
 3. Update the `Helm Chart Customizations` section of [README.md](/README.md). It is a curated snapshot of
    the local `values.yaml`, `_helpers.tpl` and template deltas, so add or remove a block when the sync
    adds or removes a local edit. It also repeats the default JMX exporter image and the empty `catalogs`.
