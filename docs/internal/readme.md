@@ -113,9 +113,12 @@ before changing anything; the numbers move, the locations do not.
    Do not use `main` as the source: it carries chart changes that are not in any release.
 
    The recent syncs, and where they departed from an upstream pairing: `475`/`1.39.1`, `476`/`1.40.0`,
-   `479`/`1.42.0` and `484`/`1.45.0` are direct matches; the initial import shipped `474` on chart
-   `1.37.0`, which declares `470`; `478` shipped on `1.41.0`, which declares `477`; and `480` first
-   shipped on `1.42.1`, which declares `479`, until upstream cut `1.42.2` for it.
+   `479`/`1.42.0` and `484`/`1.45.0` are upstream pairs; the initial import shipped `474` on chart
+   `1.37.0`, which declares `470`; `478` shipped on `1.41.0`, which declares `477`; `480` first shipped on
+   `1.42.1`, which declares `479`, until upstream cut `1.42.2` for it; and `6417da8` moved the base image
+   to `trinodb/trino:483` while chart `1.42.2` and `appVersion` both said `480`. These pairs describe what
+   `main` declares. What a release publishes is separate, because the release workflow rewrote the chart
+   version in all but one `1.x` release; see `5.1`.
 
 3. Read the release notes of every release between the current `appVersion` and the candidate:
    `https://trino.io/docs/current/release/release-<version>.html`. The source is easier to search than the
@@ -357,11 +360,13 @@ uses to validate installation parameters and that `validation.py` uses to catch 
 ### 5. Release plumbing
 
 1. Keep `version` in [Chart.yaml](/chart/helm/trino/Chart.yaml) and `chart-version` in
-   [helm-charts-release.yaml](/.github/workflows/helm-charts-release.yaml) equal. The action writes
-   `chart-version` into `Chart.yaml` on the release branch, replacing whatever the source declares. It has
-   drifted before: release `1.4.1` was cut from a `Chart.yaml` at `1.45.0`, and the input rewrote it to
-   `1.42.1` before the tag was created. When the chart version moves, move the input in the same pull
-   request, and compare the two lines before releasing:
+   [helm-charts-release.yaml](/.github/workflows/helm-charts-release.yaml) equal. The action overwrites
+   `Chart.yaml#version` on the release branch with `chart-version`, so a stale input publishes a chart
+   whose version contradicts its source. The whole `1.x` series shows it: `1.0.0` to `1.2.0` published
+   `1.39.1`, and `1.3.1` to `1.4.1` published `1.42.1`, whatever `main` declared. Only `1.3.0` published the
+   version it was cut from. `1.4.0` and `1.4.1` were both cut from a `1.45.0` source and shipped as
+   `1.42.1`. When the chart version moves, move the input in the same pull request, and compare the two
+   lines before releasing:
 
    ```sh
    grep -h '^version:' chart/helm/trino/Chart.yaml
