@@ -15,6 +15,7 @@ Trino platform image is based on community image https://hub.docker.com/r/trinod
 * Custom entrypoint that imports the certificates mounted at `/home/trino/trustcerts` into a writable copy of the Java truststore at `/java-security/cacerts`, then starts Trino through the upstream launcher.
 * `nss_wrapper` support, so the container works under the arbitrary UID that OpenShift assigns. The Trino base image has no package manager, so the `nss-wrapper` stage copies the library out of UBI.
 * Patched Jackson jars that replace the versions the base image ships. See `JACKSON_VERSION` and the `rm -f` line in the [Dockerfile](/docker/Dockerfile).
+* Patched Netty, PostgreSQL JDBC and Brotli4j jars that replace vulnerable versions bundled in the base image. See `NETTY_VERSION`, `POSTGRESQL_JDBC_VERSION`, `BROTLI4J_VERSION` and the patch `RUN` in the [Dockerfile](/docker/Dockerfile).
 * The SeaweedFS Hadoop client jar, downloaded once and symlinked into the `hive`, `iceberg`, `delta-lake`, `hudi` and `lakehouse` plugins.
 * The `pinot` and `ranger` plugins removed, to drop unused code and its CVEs.
 * The bundled Temurin JDK replaced with a pinned newer build to fix CVE-2026-114938 (Java4Shell). See the `jdk-download` stage in the [Dockerfile](/docker/Dockerfile).
@@ -76,6 +77,9 @@ before changing anything; the numbers move, the locations do not.
 | Upstream chart | tag `trino-1.45.0`, chart `1.45.0`, app `484` | `version` in `chart/helm/trino/Chart.yaml` |
 | SeaweedFS client | `4.38` | `SEAWEEDFS_VERSION` in `docker/Dockerfile` |
 | Jackson override | `2.22.4`, replacing the base image's `2.22.3` | `JACKSON_VERSION` and the `rm -f` line in `docker/Dockerfile` |
+| Netty override | `4.2.22.Final`, replacing the base image's `4.2.19.Final` | `NETTY_VERSION` and the patch `RUN` in `docker/Dockerfile` |
+| PostgreSQL JDBC override | `42.7.15`, replacing the base image's `42.7.14` | `POSTGRESQL_JDBC_VERSION` and the patch `RUN` in `docker/Dockerfile` |
+| Brotli4j override | `1.24.0`, replacing the base image's `1.23.0` | `BROTLI4J_VERSION` and the patch `RUN` in `docker/Dockerfile` |
 | JDK override | Temurin `25.0.5.1+2`; the base image ships `25.0.4+7` | `TEMURIN_VERSION`, `TEMURIN_BUILD` and the checksums in `docker/Dockerfile` |
 | nss_wrapper | `nss_wrapper-libs` taken from `redhat/ubi10:latest` | `nss-wrapper` stage in `docker/Dockerfile`, `/usr/lib64/libnss_wrapper.so` in `docker/entrypoint.sh` |
 | Runtime image | `ghcr.io/netcracker/qubership-trino:main` | `chart/helm/trino/release-images.yaml`, `image` in `values.yaml` |
@@ -168,7 +172,8 @@ The base image is rebuilt from a new release each time, so the patch set below t
 re-derived per upgrade, not just re-pointed. Historical examples of how far it moves: `476` added
 postgresql, jetty-http2 and netty-codec-http2 patches, and `478` dropped all three when the new base no
 longer needed them; `479` added an opensearch-common patch, and the `1.42.2` update dropped it; `484`
-added the Jackson override.
+added the Jackson override; the follow-up security patches added the Netty, PostgreSQL JDBC and
+Brotli4j overrides.
 
 1. Change the main `FROM trinodb/trino:<version>` in [docker/Dockerfile](/docker/Dockerfile). Bump
    `appVersion` in `Chart.yaml` in the same commit, so the image tag and `appVersion` name the same
@@ -217,7 +222,11 @@ added the Jackson override.
    files must stay consistent, or the image ends up with two versions of one artifact on the classpath or
    the build fails on a missing file. The Jackson override is the current example: eleven artifacts at
    `JACKSON_VERSION`, plus `rm -f /usr/lib/trino/lib/*jackson*-<base version>.jar`, where the version in
-   the glob is the one the new base ships. Change both when the base moves.
+   the glob is the one the new base ships. Change both when the base moves. The Netty and PostgreSQL
+   JDBC overrides in the patch `RUN` follow the same pattern: their loops match the old base versions
+   (`4.2.19.Final`, `42.7.14`), so update both the old-version glob and the replacement ARG when the base
+   moves. The Brotli4j block removes every `com.aayushatharva.brotli4j_*.jar` and downloads the artifact
+   set at `BROTLI4J_VERSION`.
 7. Review the extra JARs and plugin removals:
 
    * the SeaweedFS client is downloaded once and symlinked into the `hive`, `iceberg`, `delta-lake`,
