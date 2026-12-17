@@ -72,6 +72,7 @@ FROM trinodb/trino:484
 ARG NETTY_VERSION=4.2.22.Final
 ARG POSTGRESQL_JDBC_VERSION=42.7.15
 ARG BROTLI4J_VERSION=1.24.0
+ENV MAVEN_REPO=https://repo1.maven.org/maven2
 
 USER root
 
@@ -123,12 +124,12 @@ RUN set -eu; \
         jar="${jar/4.2.19.Final/${NETTY_VERSION}}"; \
         artifact="${jar%%-$NETTY_VERSION*}"; \
         [ -f "/tmp/patched/$jar" ] || \
-            curl -fsSL --retry 3 "https://repo1.maven.org/maven2/io/netty/$artifact/$NETTY_VERSION/$jar" \
+            curl -fsSL --retry 3 "$MAVEN_REPO/io/netty/$artifact/$NETTY_VERSION/$jar" \
                 --output "/tmp/patched/$jar"; \
         cp "/tmp/patched/$jar" "${old%/*}/${name/4.2.19.Final/${NETTY_VERSION}}"; \
         rm -f "$old"; \
     done; \
-    curl -fsSL --retry 3 "https://repo1.maven.org/maven2/org/postgresql/postgresql/$POSTGRESQL_JDBC_VERSION/postgresql-$POSTGRESQL_JDBC_VERSION.jar" \
+    curl -fsSL --retry 3 "$MAVEN_REPO/org/postgresql/postgresql/$POSTGRESQL_JDBC_VERSION/postgresql-$POSTGRESQL_JDBC_VERSION.jar" \
         --output "/tmp/patched/postgresql-$POSTGRESQL_JDBC_VERSION.jar"; \
     for old in /usr/lib/trino/plugin/*/org.postgresql_postgresql-42.7.14.jar; do \
         [ -f "$old" ] || continue; \
@@ -138,7 +139,7 @@ RUN set -eu; \
     done; \
     rm -f /usr/lib/trino/lib/com.aayushatharva.brotli4j_*.jar; \
     for jar in brotli4j native-linux-aarch64 native-linux-x86_64 native-osx-aarch64 native-osx-x86_64 service; do \
-        curl -fsSL --retry 3 "https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/$jar/$BROTLI4J_VERSION/$jar-$BROTLI4J_VERSION.jar" \
+        curl -fsSL --retry 3 "$MAVEN_REPO/com/aayushatharva/brotli4j/$jar/$BROTLI4J_VERSION/$jar-$BROTLI4J_VERSION.jar" \
             --output "/usr/lib/trino/lib/com.aayushatharva.brotli4j_${jar}-${BROTLI4J_VERSION}.jar"; \
     done; \
     rm -rf /tmp/patched
