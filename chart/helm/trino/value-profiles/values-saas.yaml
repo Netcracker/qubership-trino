@@ -1,0 +1,92 @@
+# SaaS deployment: Qubership platform integration parameters.
+GATEWAY_SYSTEM_TYPE: "gateway-api-default"
+GATEWAY_SYSTEM_NAME: "default-external-gateway"
+GATEWAY_SYSTEM_NAMESPACE: "gateway-system"
+
+ingress:
+  enabled: false
+
+gateway:
+  enabled: true
+  hostnames:
+    - trino.example.com
+  redirectRoute:
+    enabled: true
+
+server:
+  workers: 2
+  config:
+    https:
+      enabled: true
+      port: 8443
+      keystore:
+        path: /etc/trino/certs/tls-combined.pem
+    authenticationType: PASSWORD
+  coordinatorExtraConfig: |
+    internal-communication.shared-secret='trino-password-authentication'
+    http-server.process-forwarded=true
+    catalog.management=dynamic
+    catalog.store=file
+    catalog.prune.update-interval=5s
+  workerExtraConfig: |
+    internal-communication.shared-secret='trino-password-authentication'
+    catalog.management=dynamic
+    catalog.store=file
+    catalog.prune.update-interval=5s
+
+auth:
+  passwordAuth: |
+    admin:$2y$10$5hiVJt3Ru/0dx8cMya7Cr.rd.2RV02rLj0ybnw8xXhRBljjpbFw/m
+
+tls:
+  enabled: true
+  generateCerts:
+    enabled: true
+    secretName: trino-cm-tls-cert
+    duration: 365
+    subjectAlternativeName:
+      additionalDnsNames:
+        - trino.example.com
+    clusterIssuerName: platform-ca
+
+coordinator:
+  resources:
+    limits:
+      cpu: "2"
+      memory: 4Gi
+    requests:
+      cpu: 500m
+      memory: 2Gi
+
+worker:
+  resources:
+    limits:
+      cpu: "2"
+      memory: 4Gi
+    requests:
+      cpu: 500m
+      memory: 2Gi
+
+serviceAccount:
+  create: true
+
+networkPolicy:
+  enabled: true
+
+jmx:
+  enabled: true
+  exporter:
+    enabled: true
+
+serviceMonitor:
+  enabled: true
+
+s3:
+  endpoint: https://s3.example.com
+  accesskey: minio
+  secretkey: minio-secret
+  region: us-east-1
+
+hive:
+  host: hive-metastore.hive-metastore.svc
+  port: 9083

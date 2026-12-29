@@ -1,0 +1,110 @@
+# Maximum set of options that covers most deployment cases.
+server:
+  workers: 3
+  node:
+    environment: production
+  config:
+    query:
+      maxMemory: 4GB
+      maxMemoryPerNode: 1GB
+    memory:
+      heapHeadroomPerNode: 1GB
+    https:
+      enabled: true
+      port: 8443
+    authenticationType: PASSWORD
+  coordinatorExtraConfig: |
+    internal-communication.shared-secret='trino-password-authentication'
+    http-server.process-forwarded=true
+  workerExtraConfig: |
+    internal-communication.shared-secret='trino-password-authentication'
+
+auth:
+  passwordAuth: |
+    admin:$2y$10$5hiVJt3Ru/0dx8cMya7Cr.rd.2RV02rLj0ybnw8xXhRBljjpbFw/m
+
+catalogs:
+  tpch: |
+    connector.name=tpch
+    tpch.splits-per-node=4
+  tpcds: |
+    connector.name=tpcds
+    tpcds.splits-per-node=4
+  postgres: |
+    connector.name=postgresql
+    connection-url=jdbc:postgresql://pg-patroni.postgres.svc:5432/postgres
+    connection-user=postgres
+    connection-password=postgres
+
+coordinator:
+  resources:
+    limits:
+      cpu: "2"
+      memory: 4Gi
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  jvm:
+    maxHeapSize: 2457M
+    gcMethod:
+      type: UseG1GC
+      g1:
+        heapRegionSize: 32M
+  priorityClassName: platform-medium
+
+worker:
+  resources:
+    limits:
+      cpu: "2"
+      memory: 4Gi
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  jvm:
+    maxHeapSize: 3276M
+    gcMethod:
+      type: UseG1GC
+      g1:
+        heapRegionSize: 32M
+  priorityClassName: platform-medium
+
+GATEWAY_SYSTEM_TYPE: "legacy-ingress"
+ingress:
+  enabled: true
+  annotations:
+    cert-manager.io/cluster-issuer: platform-ca
+  hosts:
+    - host: trino.example.com
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls:
+    - secretName: trino-tls
+      hosts:
+        - trino.example.com
+
+tls:
+  enabled: true
+  generateCerts:
+    enabled: true
+    secretName: trino-cm-tls-cert
+    duration: 365
+    clusterIssuerName: platform-ca
+
+jmx:
+  enabled: true
+  exporter:
+    enabled: true
+
+serviceMonitor:
+  enabled: true
+
+s3:
+  endpoint: https://s3.example.com
+  accesskey: minio
+  secretkey: minio-secret
+  region: us-east-1
+
+hive:
+  host: hive-metastore.hive-metastore.svc
+  port: 9083
