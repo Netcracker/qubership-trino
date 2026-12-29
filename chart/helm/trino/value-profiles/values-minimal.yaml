@@ -1,0 +1,10 @@
+# Minimal deployment: required parameters only, no resources.
+s3:
+  endpoint: http://minio.svc:9000
+  accesskey: minio
+  secretkey: minio-secret
+  region: us-east-1
+
+hive:
+  host: hive-metastore.hive-metastore.svc
+  port: 9083
