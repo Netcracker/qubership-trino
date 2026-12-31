@@ -211,14 +211,14 @@ MinIO S3 Endpoint
 MinIO S3 secretkey
 */}}
 {{- define "s3.secretkey" -}}
-{{- .Values.s3.secretKey -}}
+{{- .Values.s3.secretkey -}}
 {{- end -}}
 
 {{/*
 MinIO S3 accesskey
 */}}
 {{- define "s3.accesskey" -}}
-{{- .Values.s3.accessKey -}}
+{{- .Values.s3.accesskey -}}
 {{- end -}}
 
 
