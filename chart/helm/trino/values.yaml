@@ -56,6 +56,7 @@ server:
     https:
       enabled: false
       port: 8443
+      nodeport: ~
       keystore:
         path: /etc/trino/certs/tls-combined.pem
     # Trino supports multiple authentication types: PASSWORD, CERTIFICATE, OAUTH2, JWT, KERBEROS
@@ -1784,6 +1785,8 @@ commonLabels:
 GATEWAY_SYSTEM_TYPE: "legacy-ingress"
 GATEWAY_SYSTEM_NAME: "default-external-gateway"
 GATEWAY_SYSTEM_NAMESPACE: "gateway-system"
+PAAS_PLATFORM: "KUBERNETES"
+labels: {}
 
 ingress:
   # Set to true/false to override, or null to derive from GATEWAY_SYSTEM_TYPE (enabled when it contains "legacy-ingress").
@@ -1985,10 +1988,13 @@ tls:
       additionalDnsNames: [ ]
       additionalIpAddresses: [ ]
     clusterIssuerName: common-cluster-issuer
+  certificates:
+    tls: ""
 #  certificates:
 #    tls: "tls-combined.pem_value"
 
 ### TLS
+extraSecrets: {}
 #extraSecrets:
 #  mysslcert:
 #    stringData: |
